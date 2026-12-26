@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Forno Vivo — Artisan Pizza Minigame</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Navigation / Progress Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">🍕</span>
+        <div>
+          <span class="brand-title">Forno Vivo</span>
+          <span class="brand-sub">Artisan Pizza Minigame</span>
+        </div>
+      </div>
+
+      <nav class="stage-stepper" id="stageStepper" aria-label="Game progress">
+        <div class="step-pill" data-step="shop"><span>1</span> Market</div>
+        <div class="step-pill" data-step="dough"><span>2</span> Dough</div>
+        <div class="step-pill" data-step="sauce"><span>3</span> Sauce</div>
+        <div class="step-pill" data-step="toppings"><span>4</span> Toppings</div>
+        <div class="step-pill" data-step="bake"><span>5</span> 9s Oven</div>
+        <div class="step-pill" data-step="judge"><span>6</span> AI Critic</div>
+        <div class="step-pill" data-step="showcase"><span>7</span> Showcase</div>
+      </nav>
+
+      <div class="topbar-actions">
+        <button id="showcaseNavBtn" class="btn btn-ghost btn-sm hidden" type="button">
+          Live Gallery (<span id="galleryCountBadge">0</span>)
+        </button>
+        <button id="soundToggleBtn" class="btn btn-icon" type="button" title="Toggle sound effects" aria-label="Toggle sound effects">
+          🔊
+        </button>
+        <button id="chefChip" class="chef-chip hidden" type="button" title="Switch Chef">
+          <span class="chef-avatar" id="chefAvatar">CH</span>
+          <span class="chef-meta">
+            <strong id="chefNameLabel">Chef</strong>
+            <small id="chefEmailLabel">chef@gmail.com</small>
+          </span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Stage Container -->
+    <main class="main-stage">
+      <!-- STAGE 0: CHEF SIGN-IN -->
+      <section id="stage-auth" class="stage-panel active">
+        <div class="auth-layout">
+          <div class="auth-hero">
+            <div class="hero-badge">Wood-Fired Minigame · No Password Required</div>
+            <h1>Shop, knead, pile on <em>unlimited</em> toppings, bake for 9 seconds.</h1>
+            <p class="hero-copy">
+              Grab the right ingredients from the neighborhood market, craft fresh dough in the kitchen,
+              swirl your favorite sauce, go wild with zero topping limits, and see if our AI Pizza Critic
+              scores your creation <strong>over 80 / 100</strong> to earn a spot in the Lively Pizza Showcase.
+            </p>
+            <div class="hero-preview-wrap">
+              <canvas id="heroPizzaCanvas" width="320" height="320" aria-label="Animated preview pizza"></canvas>
+              <div class="hero-floating-tag tag-1">∞ Unlimited Toppings</div>
+              <div class="hero-floating-tag tag-2">🔥 9.0s Brick Oven</div>
+              <div class="hero-floating-tag tag-3">🤖 AI Taste Predictor</div>
+            </div>
+          </div>
+
+          <div class="auth-card card">
+            <div class="card-header">
+              <h2>Chef Check-In</h2>
+              <p>Just your name and Google account — no password needed.</p>
+            </div>
+
+            <form id="chefLoginForm" class="auth-form" novalidate>
+              <div class="form-row-2">
+                <label class="field">
+                  <span>First Name</span>
+                  <input id="firstNameInput" name="firstName" type="text" placeholder="e.g. Marco" autocomplete="given-name" required />
+                </label>
+                <label class="field">
+                  <span>Last Name</span>
+                  <input id="lastNameInput" name="lastName" type="text" placeholder="e.g. Rossi" autocomplete="family-name" required />
+                </label>
+              </div>
+
+              <label class="field">
+                <span>Google Account</span>
+                <div class="google-input-wrap">
+                  <span class="google-g" aria-hidden="true">G</span>
+                  <input id="googleAccountInput" name="googleAccount" type="email" placeholder="marco.rossi@gmail.com" autocomplete="email" required />
+                </div>
+                <small class="field-hint">Used only to display your chef credit on winning pizzas. No password required.</small>
+              </label>
+
+              <p id="authError" class="form-error hidden" role="alert"></p>
+
+              <button type="submit" class="btn btn-primary btn-lg btn-block">
+                Enter the Market &amp; Start Cooking →
+              </button>
+            </form>
+
+            <div class="auth-footer-note">
+              <span>Already have winning pies?</span>
+              <button id="jumpToGalleryFromAuth" type="button" class="link-btn">Peek at Live Showcase</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STAGE 1: MARKET SHOPPING -->
+      <section id="stage-shop" class="stage-panel">
+        <div class="stage-header">
+          <div>
+            <span class="eyebrow">Step 1 · Neighborhood Market</span>
+            <h2>Shop the Ingredients on Your List</h2>
+            <p>Pick every required pizza ingredient from the shelves — watch out for kitchen decoys!</p>
+          </div>
+          <div class="shop-stats">
+            <div class="stat-pill">
+              <span>Basket</span>
+              <strong id="shopProgressText">0 / 6</strong>
+            </div>
+            <div class="stat-pill">
+              <span>Mistakes</span>
+              <strong id="shopMistakesText">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="shop-layout">
+          <!-- Market Shelves -->
+          <div class="market-shelves-wrap card">
+            <div class="shelf-banner">
+              <span>🧺 Mercato Fresco</span>
+              <span id="shopFeedback" class="shop-feedback">Click items that match your shopping list!</span>
+            </div>
+            <div id="marketGrid" class="market-grid" role="list"></div>
+          </div>
+
+          <!-- Paper Shopping List -->
+          <aside class="shopping-list-paper">
+            <div class="paper-tape" aria-hidden="true"></div>
+            <h3>Shopping List</h3>
+            <p class="paper-sub">For 1 artisan pizza</p>
+            <ul id="shoppingListEl" class="checklist"></ul>
+            <div class="basket-preview">
+              <div class="basket-header">
+                <span>Your Basket</span>
+                <span id="basketCountMini">0 items</span>
+              </div>
+              <div id="basketChips" class="basket-chips">
+                <span class="empty-muted">Basket is empty...</span>
+              </div>
+            </div>
+            <button id="toKitchenBtn" class="btn btn-primary btn-lg btn-block" type="button" disabled>
+              Head to the Kitchen →
+            </button>
+          </aside>
+        </div>
+      </section>
+
+      <!-- STAGE 2: KITCHEN DOUGH MAKING -->
+      <section id="stage-dough" class="stage-panel">
+        <div class="stage-header">
+          <div>
+            <span class="eyebrow">Step 2 · The Kitchen</span>
+            <h2>Mix &amp; Knead Your Fresh Dough</h2>
+            <p id="doughInstruction">First, toss your 5 dough ingredients into the mixing bowl!</p>
+          </div>
+          <div class="meter-pill">
+            <span id="doughStageLabel">Mixing Bowl</span>
+            <div class="mini-bar"><div id="doughProgressBar" class="mini-bar-fill"></div></div>
+            <strong id="doughPercentText">0%</strong>
+          </div>
+        </div>
+
+        <div class="dough-layout">
+          <div class="dough-station card">
+            <div class="canvas-stage-box">
+              <canvas id="doughCanvas" width="480" height="480"></canvas>
+              <div id="doughOverlayHint" class="canvas-hint">Pour all 5 dough ingredients from the ingredient list</div>
+            </div>
+            <div id="kneadControls" class="knead-controls hidden">
+              <button id="kneadBoostBtn" class="btn btn-secondary" type="button">🙌 Knead / Stretch (+12%)</button>
+              <span class="hint-small">Or drag &amp; rub directly across the dough!</span>
+            </div>
+          </div>
+
+          <aside class="dough-sidebar card">
+            <h3>1. Combine Dough Ingredients</h3>
+            <p class="side-sub">Click each shopped ingredient to pour it in.</p>
+            <div id="doughIngredientBtns" class="dough-ingredient-list"></div>
+
+            <div class="divider"></div>
+
+            <h3>2. Dough Craft Tips</h3>
+            <ul class="tip-list">
+              <li>Add all 5 dough essentials to form your dough ball.</li>
+              <li>Rub, drag, or press <strong>Knead</strong> to build airy gluten &amp; a puffy cornicione crust!</li>
+              <li>Your Mozzarella stays chilled on standby for topping time.</li>
+            </ul>
+
+            <button id="toSauceBtn" class="btn btn-primary btn-lg btn-block" type="button" disabled>
+              Ready for Sauce →
+            </button>
+          </aside>
+        </div>
+      </section>
+
+      <!-- STAGE 3: SAUCE PICKER & SWIRL -->
+      <section id="stage-sauce" class="stage-panel">
+        <div class="stage-header">
+          <div>
+            <span class="eyebrow">Step 3 · Sauce Station</span>
+            <h2>Choose &amp; Swirl Your Sauce</h2>
+            <p>Pick your favorite sauce, then paint it across the dough with the ladle (or auto-swirl).</p>
+          </div>
+          <div class="meter-pill">
+            <span>Coverage</span>
+            <div class="mini-bar"><div id="sauceCoverageBar" class="mini-bar-fill"></div></div>
+            <strong id="sauceCoverageText">0%</strong>
+          </div>
+        </div>
+
+        <div class="kitchen-split">
+          <div class="pizza-board-card card">
+            <div class="canvas-stage-box">
+              <canvas id="sauceCanvas" width="520" height="520"></canvas>
+              <div id="sauceCanvasHint" class="canvas-hint">Pick a sauce, then drag across the dough to ladle it on!</div>
+            </div>
+            <div class="board-toolbar">
+              <button id="autoSwirlBtn" class="btn btn-secondary" type="button" disabled>🥄 Perfect Ladle Swirl</button>
+              <button id="clearSauceBtn" class="btn btn-ghost" type="button">Reset Sauce</button>
+            </div>
+          </div>
+
+          <aside class="selector-sidebar card">
+            <h3>Select a Sauce</h3>
+            <div id="sauceOptionsList" class="sauce-grid"></div>
+            <button id="toToppingsBtn" class="btn btn-primary btn-lg btn-block" type="button" disabled>
+              Go to Unlimited Toppings →
+            </button>
+          </aside>
+        </div>
+      </section>
+
+      <!-- STAGE 4: UNLIMITED TOPPINGS -->
+      <section id="stage-toppings" class="stage-panel">
+        <div class="stage-header">
+          <div>
+            <span class="eyebrow">Step 4 · Topping Bar · <strong class="accent-text">NO LIMITS! ∞</strong></span>
+            <h2>Pile On Whatever Toppings You Want</h2>
+            <p>Click or drag anywhere on your pizza to place toppings — add 5, 50, or 500. Truly no limits!</p>
+          </div>
+          <div class="shop-stats">
+            <div class="stat-pill highlight-pill">
+              <span>Toppings Placed</span>
+              <strong id="toppingCountText">0</strong>
+            </div>
+            <div class="stat-pill">
+              <span>Unique Types</span>
+              <strong id="uniqueToppingCountText">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="kitchen-split toppings-split">
+          <div class="pizza-board-card card">
+            <div class="canvas-stage-box">
+              <canvas id="toppingsCanvas" width="520" height="520"></canvas>
+              <div id="toppingsHint" class="canvas-hint">Select a topping, then click or drag on the pizza!</div>
+            </div>
+            <div class="board-toolbar">
+              <div class="brush-group" role="group" aria-label="Placement amount">
+                <button class="btn btn-chip active" data-brush="1" type="button">×1 Click</button>
+                <button class="btn btn-chip" data-brush="5" type="button">×5 Sprinkle</button>
+                <button class="btn btn-chip" data-brush="15" type="button">×15 Mountain!</button>
+              </div>
+              <div class="toolbar-right">
+                <button id="showerToppingBtn" class="btn btn-secondary btn-sm" type="button">✨ Scatter +10</button>
+                <button id="undoToppingBtn" class="btn btn-ghost btn-sm" type="button">↩ Undo</button>
+                <button id="clearToppingsBtn" class="btn btn-ghost btn-sm" type="button">Clear</button>
+              </div>
+            </div>
+          </div>
+
+          <aside class="selector-sidebar card toppings-sidebar">
+            <div class="topping-tabs" id="toppingCategoryTabs"></div>
+            <div id="toppingsGrid" class="toppings-grid"></div>
+            <div class="topping-summary-bar" id="toppingSummaryChips">
+              <span class="empty-muted">No toppings placed yet — go wild!</span>
+            </div>
+            <button id="toBakeBtn" class="btn btn-primary btn-lg btn-block" type="button">
+              Slide Into 9-Second Wood-Fired Oven 🔥
+            </button>
+          </aside>
+        </div>
+      </section>
+
+      <!-- STAGE 5: 9-SECOND WOOD-FIRED OVEN -->
+      <section id="stage-bake" class="stage-panel">
+        <div class="stage-header center-header">
+          <span class="eyebrow">Step 5 · Brick Oven · 900°F</span>
+          <h2>Baking for Exactly 9 Seconds!</h2>
+          <p id="bakeStatusLine">Slide your pizza into the roaring brick oven when you're ready.</p>
+        </div>
+
+        <div class="oven-chamber card">
+          <div class="oven-arch">
+            <div class="oven-glow" id="ovenGlow"></div>
+            <div class="oven-flames" id="ovenFlames" aria-hidden="true">
+              <span class="flame f1"></span>
+              <span class="flame f2"></span>
+              <span class="flame f3"></span>
+              <span class="flame f4"></span>
+              <span class="flame f5"></span>
+            </div>
+            <div class="oven-timer-badge">
+              <span class="timer-label">OVEN TIMER</span>
+              <strong id="bakeTimerText">9.0s</strong>
+            </div>
+            <div class="oven-peel-stage" id="ovenPeelStage">
+              <canvas id="bakeCanvas" width="460" height="460"></canvas>
+            </div>
+            <div class="oven-progress-wrap">
+              <div class="oven-progress-bar">
+                <div id="bakeProgressFill" class="oven-progress-fill"></div>
+              </div>
+              <div class="oven-milestones">
+                <span>0s Raw</span>
+                <span>3s Puff &amp; Melt</span>
+                <span>6s Bubble</span>
+                <span>9s Golden Char!</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="oven-actions">
+            <button id="startBakeBtn" class="btn btn-primary btn-lg" type="button">
+              🔥 Start 9-Second Bake
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- STAGE 6: AI TASTE CRITIC & RATING -->
+      <section id="stage-judge" class="stage-panel">
+        <div id="aiScanningOverlay" class="ai-scanning card hidden">
+          <div class="scanner-orb">🤖</div>
+          <h2>Chef Gusto AI is Tasting Your Pizza...</h2>
+          <p id="aiScanStep">Analyzing crust blister &amp; wood-fired char...</p>
+          <div class="scan-bar"><div class="scan-bar-fill"></div></div>
+        </div>
+
+        <div id="aiResultLayout" class="judge-layout hidden">
+          <div class="judge-pizza-col card">
+            <div class="verdict-banner" id="verdictBanner">
+              <span id="verdictBadge">🏆 WINNER! OVER 80!</span>
+            </div>
+            <div class="judge-canvas-wrap">
+              <canvas id="judgeCanvas" width="440" height="440"></canvas>
+            </div>
+            <div class="judge-pie-title-wrap">
+              <h3 id="aiPizzaName">Margherita Suprema</h3>
+              <p id="judgeChefCredit">By Marco Rossi · marco.rossi@gmail.com</p>
+            </div>
+          </div>
+
+          <div class="judge-report-col card">
+            <div class="score-hero">
+              <div class="score-ring" id="scoreRing">
+                <div class="score-ring-inner">
+                  <strong id="aiScoreNumber">0</strong>
+                  <span>/ 100</span>
+                </div>
+              </div>
+              <div class="score-meta">
+                <span class="eyebrow">AI Culinary Verdict</span>
+                <h2 id="verdictHeadline">Bellissimo! You Won!</h2>
+                <p id="verdictSubtext">Score over 80 unlocks the Lively Pizza Showcase.</p>
+              </div>
+            </div>
+
+            <div class="taste-prediction-box">
+              <h4>🍽️ AI Predicted Taste Profile</h4>
+              <p id="aiTastePrediction" class="taste-quote"></p>
+              <div id="aiTasteNotes" class="taste-chips"></div>
+            </div>
+
+            <div class="flavor-bars-section">
+              <h4>Flavor &amp; Texture Forecast</h4>
+              <div id="flavorBars" class="flavor-bars"></div>
+            </div>
+
+            <div class="subscore-grid" id="subscoreGrid"></div>
+
+            <div class="judge-actions">
+              <button id="enterShowcaseBtn" class="btn btn-primary btn-lg hidden" type="button">
+                ✨ Display My Pizza Lively! →
+              </button>
+              <button id="retryFromToppingsBtn" class="btn btn-primary btn-lg hidden" type="button">
+                🍕 Tweak Toppings &amp; Try Again
+              </button>
+              <button id="bakeAnotherFromJudgeBtn" class="btn btn-ghost btn-lg" type="button">
+                Start Fresh Pizza
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STAGE 7: LIVELY PIZZA DISPLAY SHOWCASE -->
+      <section id="stage-showcase" class="stage-panel">
+        <div class="showcase-spotlight card">
+          <div class="spotlight-beams" aria-hidden="true"></div>
+          <div class="showcase-header">
+            <div>
+              <span class="eyebrow">Live Hall of Fame · Winners Over 80/100</span>
+              <h2 id="spotlightTitle">Lively Pizza Display</h2>
+              <p id="spotlightChef">Crafted live by Chef</p>
+            </div>
+            <div class="spotlight-score-pill">
+              <span>AI SCORE</span>
+              <strong id="spotlightScore">92 / 100</strong>
+            </div>
+          </div>
+
+          <div class="lively-stage-grid">
+            <div class="lively-canvas-stage">
+              <canvas id="livelyShowcaseCanvas" width="540" height="540"></canvas>
+              <div class="lively-controls">
+                <button id="toggleSpinBtn" class="btn btn-chip active" type="button">🔄 Auto-Spin</button>
+                <button id="toggleSliceBtn" class="btn btn-chip" type="button">🔪 Slice View</button>
+                <button id="cheerBtn" class="btn btn-chip" type="button">👏 Cheer (<span id="cheerCount">0</span>)</button>
+                <button id="downloadPizzaBtn" class="btn btn-secondary btn-sm" type="button">📸 Save Snapshot</button>
+              </div>
+            </div>
+
+            <div class="lively-details">
+              <div class="live-badge"><span class="pulse-dot"></span> LIVE ON DISPLAY</div>
+              <p id="spotlightTasteQuote" class="lively-quote"></p>
+              <div id="spotlightTags" class="taste-chips"></div>
+
+              <div class="spotlight-stats">
+                <div class="mini-stat">
+                  <span>Sauce</span>
+                  <strong id="spotlightSauce">—</strong>
+                </div>
+                <div class="mini-stat">
+                  <span>Toppings</span>
+                  <strong id="spotlightToppingsCount">—</strong>
+                </div>
+                <div class="mini-stat">
+                  <span>Bake Time</span>
+                  <strong>9.0s Wood-Fired</strong>
+                </div>
+                <div class="mini-stat">
+                  <span>Google Account</span>
+                  <strong id="spotlightAccount">—</strong>
+                </div>
+              </div>
+
+              <div class="spotlight-cta">
+                <button id="makeNewPizzaBtn" class="btn btn-primary btn-lg btn-block" type="button">
+                  🍕 Bake Another Pizza
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="gallery-section">
+          <div class="gallery-header">
+            <div>
+              <h3>Live Pizzeria Window</h3>
+              <p>Click any winning pizza below to put it on the main spinning pedestal.</p>
+            </div>
+            <span class="gallery-count-label" id="galleryTotalLabel">0 Winning Pizzas</span>
+          </div>
+          <div id="showcaseGalleryGrid" class="gallery-grid"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Confetti Canvas Overlay -->
+  <canvas id="confettiCanvas" class="confetti-overlay" aria-hidden="true"></canvas>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
